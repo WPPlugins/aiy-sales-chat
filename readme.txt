@@ -3,7 +3,7 @@ Contributors: beke_ro
 Tags: ai, chat, gemini, woocommerce, sales
 Requires at least: 5.8
 Tested up to: 6.9
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -11,6 +11,8 @@ License URI: https://www.gnu.org/licenses/gpl-2.0.html
 An AI-powered sales assistant for WooCommerce. Automatically answers customer questions using real-time product data (price, stock, attributes).
 
 == Description ==
+
+https://www.youtube.com/watch?v=oKwithKc8BU
 
 **Aiy Sales Chat** is a smart, AI-powered chat widget designed specifically for WooCommerce stores. It uses Google's Gemini API to act as a virtual sales assistant, helping customers find products, check stock, and get answers to their questions instantly.
 

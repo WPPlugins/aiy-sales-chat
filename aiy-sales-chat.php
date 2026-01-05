@@ -3,7 +3,7 @@
  * Plugin Name: Aiy Sales Chat for WooCommerce
  * Plugin URI: https://aiy.ro/aiy-sales-chat
  * Description: An AI-powered sales assistant for your store. Automatically answers customer questions using context from the product page.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: Beke
  * Author URI: https://aiy.ro/
  * License: GPLv2 or later
