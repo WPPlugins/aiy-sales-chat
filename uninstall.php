@@ -16,6 +16,15 @@ delete_option('wpaic_welcome_message');
 delete_option('wpaic_chat_title');
 delete_option('wpaic_contact_info');
 delete_option('wpaic_display_location');
+delete_option('wpaic_bot_avatar_url');
+delete_option('wpaic_copy_trigger_enabled');
+delete_option('wpaic_exit_intent_enabled');
+delete_option('wpaic_time_trigger_enabled');
+delete_option('wpaic_add_to_cart_enabled');
+delete_option('wpaic_copy_trigger_text');
+delete_option('wpaic_footer_text');
+delete_option('wpaic_show_credit');
+delete_option('wpaic_installed_version');
 
 // 2. Drop Custom Table
 global $wpdb;

@@ -1,46 +1,172 @@
-/* Admin Page Container */
+/* Aiy Sales Chat - admin */
+
 .wpaic-admin-wrap {
-    max-width: 800px;
-    margin: 20px auto;
-    font-family: 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+    --wpaic-accent: #2271b1;
+    max-width: 1000px;
+    margin: 24px auto;
+    padding: 0 16px;
+    box-sizing: border-box;
+}
+
+.wpaic-admin-wrap *,
+.wpaic-admin-wrap *::before,
+.wpaic-admin-wrap *::after {
+    box-sizing: border-box;
 }
 
 /* Header */
 .wpaic-admin-header {
-    margin-bottom: 30px;
-    text-align: center;
+    margin-bottom: 24px;
+    padding: 28px 24px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #2271b1, #1d4f8c);
+    color: #fff;
+    text-align: left;
 }
 
 .wpaic-admin-header h1 {
+    margin: 0 0 6px;
+    padding: 0;
+    color: #fff;
+    font-size: clamp(1.5rem, 3vw, 2.1rem);
     font-weight: 700;
-    color: #333;
-    font-size: 2.5em;
-    margin: 0;
 }
 
 .wpaic-admin-header p {
-    color: #666;
-    font-size: 1.1em;
+    margin: 0;
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 1rem;
+}
+
+/* Tabs */
+.wpaic-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 20px;
+    padding: 4px;
+    background: #e8ecf1;
+    border-radius: 12px;
+    width: fit-content;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.wpaic-tab {
+    padding: 8px 18px;
+    border-radius: 9px;
+    color: #3c434a;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.wpaic-tab:hover {
+    color: var(--wpaic-accent);
+}
+
+.wpaic-tab.is-active {
+    background: #fff;
+    color: var(--wpaic-accent);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
 /* Cards */
 .wpaic-card {
     background: #fff;
-    border-radius: 12px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-    /* Soft premium shadow */
-    padding: 30px;
-    margin-bottom: 30px;
+    border: 1px solid #e3e6ea;
+    border-radius: 14px;
+    box-shadow: 0 2px 10px rgba(16, 24, 40, 0.04);
+    padding: 24px;
+    margin-bottom: 24px;
 }
 
-/* Form Styles */
+.wpaic-card h3 {
+    margin: 0 0 16px;
+    font-size: 15px;
+}
+
+/* Stats */
+.wpaic-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.wpaic-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 20px;
+    background: #fff;
+    border: 1px solid #e3e6ea;
+    border-radius: 14px;
+    box-shadow: 0 2px 10px rgba(16, 24, 40, 0.04);
+}
+
+.wpaic-stat-label {
+    color: #646970;
+    font-size: 13px;
+}
+
+.wpaic-stat-value {
+    color: var(--wpaic-accent);
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.wpaic-stat-value.is-green { color: #1a9d55; }
+.wpaic-stat-value.is-orange { color: #d9730d; }
+.wpaic-stat-value.is-red { color: #d63638; font-size: 22px; }
+
+/* Chart */
+.wpaic-chart {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    height: 200px;
+}
+
+.wpaic-bar-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
+.wpaic-bar {
+    width: 100%;
+    max-width: 48px;
+    background: linear-gradient(180deg, #4a9be0, #2271b1);
+    border-radius: 6px 6px 0 0;
+}
+
+.wpaic-bar-count,
+.wpaic-bar-day {
+    font-size: 12px;
+    color: #646970;
+}
+
+/* Settings form */
 .wpaic-settings-form h2 {
-    font-size: 1.5em;
-    margin-top: 0;
-    margin-bottom: 20px;
-    border-bottom: 2px solid #f0f0f0;
+    margin: 0 0 20px;
     padding-bottom: 10px;
-    color: #444;
+    border-bottom: 2px solid #f0f0f1;
+    font-size: 1.25rem;
+}
+
+.wpaic-settings-form h2:not(:first-child) {
+    margin-top: 32px;
+}
+
+.wpaic-settings-form table.form-table,
+.wpaic-settings-form table.form-table tbody {
+    display: block;
+    width: 100%;
 }
 
 .wpaic-settings-form table.form-table tr {
@@ -51,153 +177,196 @@
 .wpaic-settings-form table.form-table th {
     display: block;
     width: 100%;
-    padding: 0 0 10px 0;
-    font-weight: 600;
+    padding: 0 0 8px;
     font-size: 14px;
-    color: #333;
+    font-weight: 600;
+    color: #1d2327;
 }
 
 .wpaic-settings-form table.form-table td {
     display: block;
-    padding: 0;
     width: 100%;
+    padding: 0;
 }
 
 .wpaic-settings-form input[type="text"],
 .wpaic-settings-form input[type="password"],
+.wpaic-settings-form select,
 .wpaic-settings-form textarea {
     width: 100%;
-    padding: 12px;
-    border: 1px solid #ddd;
+    max-width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #c3c4c7;
     border-radius: 8px;
-    /* Rounded inputs */
     font-size: 14px;
-    transition: border-color 0.3s ease;
-    box-sizing: border-box;
+    transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.wpaic-settings-form input[type="text"]:focus,
-.wpaic-settings-form input[type="password"]:focus,
+.wpaic-settings-form input:focus,
+.wpaic-settings-form select:focus,
 .wpaic-settings-form textarea:focus {
-    border-color: #007bff;
-    box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.1);
+    border-color: var(--wpaic-accent);
+    box-shadow: 0 0 0 3px rgba(34, 113, 177, 0.15);
     outline: none;
 }
 
-/* Color Picker tweak */
 .wpaic-settings-form input[type="color"] {
+    width: 64px;
     height: 40px;
-    width: 60px;
-    border: none;
-    background: none;
+    padding: 2px;
+    border: 1px solid #c3c4c7;
+    border-radius: 8px;
+    background: #fff;
     cursor: pointer;
 }
 
-/* Submit Button */
+.wpaic-settings-form input[type="checkbox"] {
+    margin-right: 6px;
+}
+
 .wpaic-submit-btn {
+    margin-top: 12px;
     text-align: right;
-    margin-top: 20px;
 }
 
 .wpaic-submit-btn .button-primary {
-    background: #007bff;
-    border-color: #007bff;
-    padding: 10px 30px;
-    font-size: 16px;
     height: auto;
+    padding: 6px 28px;
+    font-size: 15px;
     border-radius: 8px;
-    transition: transform 0.1s ease;
 }
 
-.wpaic-submit-btn .button-primary:hover {
-    background: #0056b3;
-    transform: translateY(-1px);
+/* Logs */
+.wpaic-logs-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+    color: #646970;
 }
 
-/* Logs Table (Responsive Card View for Desktop too if minimal, or just cleaner table) */
-/* Modern wp-list-table override */
-/* Logs Table */
-.wpaic-admin-wrap table.wp-list-table {
+.wpaic-logs-toolbar form {
+    margin: 0;
+}
+
+.button.wpaic-danger {
+    color: #d63638;
+    border-color: #d63638;
+}
+
+.button.wpaic-danger:hover {
+    background: #d63638;
+    color: #fff;
+}
+
+.wpaic-table-scroll {
+    overflow-x: auto;
+}
+
+.wpaic-logs-table {
     table-layout: fixed;
-    width: 100%;
-    border: none;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-    border-radius: 12px;
-    overflow: hidden;
-    border-collapse: separate;
-    border-spacing: 0;
+    border-radius: 10px;
 }
 
-.wpaic-admin-wrap table.wp-list-table thead th {
-    background: #f8f9fa;
-    border-bottom: 1px solid #eaeaea;
-    color: #444;
-    font-weight: 700;
-    text-transform: uppercase;
-    font-size: 12px;
-    padding: 15px;
-    vertical-align: middle;
-}
+.wpaic-logs-table th:nth-child(1) { width: 130px; }
+.wpaic-logs-table th:nth-child(2) { width: 24%; }
+.wpaic-logs-table th:nth-child(3) { width: 32%; }
 
-.wpaic-admin-wrap table.wp-list-table tbody td {
-    padding: 15px;
+.wpaic-logs-table td {
     vertical-align: top;
-    color: #555;
+    overflow-wrap: anywhere;
     font-size: 13px;
-    word-wrap: break-word;
-    /* Ensure long words break */
-    overflow-wrap: break-word;
 }
 
-.wpaic-admin-wrap table.wp-list-table tbody tr:nth-child(even) {
-    background-color: #f9f9f9;
+.wpaic-logs-table td form {
+    margin: 0 0 8px;
 }
 
-/* Specific Column Widths (optional adjustment) */
-.wpaic-admin-wrap table.wp-list-table th:first-child {
-    width: 120px;
-}
-
-/* Date */
-.wpaic-admin-wrap table.wp-list-table th:nth-child(2) {
-    width: 25%;
-}
-
-/* User Message */
-.wpaic-admin-wrap table.wp-list-table th:nth-child(3) {
-    width: 30%;
-}
-
-/* AI Reply */
-/* Context gets remaining space */
-
-/* Context Pre tag */
-.wpaic-admin-wrap pre {
-    background: #f0f0f1;
-    padding: 10px;
-    border-radius: 5px;
-    white-space: pre-wrap;
-    /* Wrap long JSON lines */
-    word-wrap: break-word;
+.wpaic-logs-table pre {
     max-height: 200px;
-    overflow-y: auto;
+    margin: 8px 0 0;
+    padding: 10px;
+    overflow: auto;
+    background: #f6f7f7;
+    border: 1px solid #dcdcde;
+    border-radius: 6px;
     font-size: 11px;
-    border: 1px solid #ddd;
+    white-space: pre-wrap;
 }
 
-.wpaic-logs-table tbody tr:nth-child(even) {
-    background-color: #fcfcfc;
+.wpaic-pagination {
+    margin-top: 16px;
+    text-align: center;
 }
 
-/* Responsive for Mobile */
+.wpaic-pagination .page-numbers {
+    display: inline-block;
+    min-width: 34px;
+    margin: 0 2px;
+    padding: 6px 10px;
+    border: 1px solid #dcdcde;
+    border-radius: 8px;
+    color: #2271b1;
+    text-decoration: none;
+}
+
+.wpaic-pagination .page-numbers.current {
+    background: #2271b1;
+    border-color: #2271b1;
+    color: #fff;
+}
+
+/* Responsive */
 @media screen and (max-width: 782px) {
     .wpaic-admin-wrap {
-        margin: 10px;
+        margin: 12px auto;
+        padding: 0 10px;
+    }
+
+    .wpaic-admin-header {
+        padding: 20px 16px;
     }
 
     .wpaic-card {
-        padding: 20px;
+        padding: 16px;
     }
 
-    /* ... Existing mobile card styles logic would go here or be enhanced ... */
+    .wpaic-submit-btn {
+        text-align: center;
+    }
+
+    .wpaic-submit-btn .button-primary {
+        width: 100%;
+    }
+
+    /* Logs table becomes stacked cards */
+    .wpaic-logs-table,
+    .wpaic-logs-table tbody,
+    .wpaic-logs-table tr,
+    .wpaic-logs-table td {
+        display: block;
+        width: 100%;
+    }
+
+    .wpaic-logs-table thead {
+        display: none;
+    }
+
+    .wpaic-logs-table tr {
+        margin-bottom: 12px;
+        border: 1px solid #e3e6ea;
+        border-radius: 10px;
+    }
+
+    .wpaic-logs-table td::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 2px;
+        color: #646970;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+    }
 }

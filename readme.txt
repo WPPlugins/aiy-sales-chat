@@ -2,8 +2,8 @@
 Contributors: beke_ro
 Tags: ai, chat, gemini, woocommerce, sales
 Requires at least: 5.8
-Tested up to: 6.9
-Stable tag: 1.0.1
+Tested up to: 7.2
+Stable tag: 1.0.2
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -50,7 +50,8 @@ Yes, it will still work as a general chatbot, but the product-specific data extr
 This plugin uses **Google Gemini API** to generate AI responses.
 *   **Service:** Google Gemini API
 *   **Used for:** Processing user messages and generating smart responses based on product context.
-*   **Data Sent:** User messages, Product details (Name, Price, Stock, Attributes). No personal user data (like PII) is stored or sent by the plugin itself beyond the chat message content.
+*   **Data Sent:** User messages, Product details (Name, Price, Stock, Attributes). The visitor's IP address is not sent to Google.
+*   **Data Stored Locally:** Conversations (message, AI reply, page context and the visitor's IP address, used for rate limiting and logs) are stored in your WordPress database. You can delete them at any time from AI Chat -> Conversations, and they are removed when the plugin is uninstalled. Please mention this in your store's privacy policy.
 *   **Privacy Policy:** [Google Privacy Policy](https://policies.google.com/privacy)
 *   **Terms of Service:** [Google Generative AI Terms](https://policies.google.com/terms)
 
@@ -58,9 +59,21 @@ This plugin uses **Google Gemini API** to generate AI responses.
 
 1.  **Chat Widget:** The floating sales assistant on a product page.
 2.  **Admin Settings:** Easy configuration of API key and customization.
-3.  **Conversation Logs:** View user interactions and AI responses.
+3.  **Dashboard:** Conversation stats for the last 7 days, plus the full conversation log.
 
 == Changelog ==
+
+= 1.0.2 =
+*   Security: API key is now sent in a request header instead of the URL.
+*   Security: fixed XSS risks in the chat widget; AI replies are rendered safely.
+*   Security: added rate limiting (10 messages/minute per IP) and a 500 character message limit.
+*   Security: customer message is separated from system instructions; only published products are read.
+*   Fix: Add to Cart now uses the correct WooCommerce endpoints and reports failures.
+*   Fix: undefined variable notice when no product is detected.
+*   Fix: uninstall now removes all plugin options.
+*   New: modern, responsive chat design with dark mode support and accessibility improvements.
+*   New: redesigned admin area with real 7-day statistics and paginated conversation logs.
+*   Removed "Pro" labels and the placeholder chart.
 
 = 1.0.0 =
 *   Initial release.

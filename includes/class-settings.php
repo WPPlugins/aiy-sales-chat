@@ -55,20 +55,21 @@ class WPAIC_Settings
     public function page_init()
     {
         register_setting('wpaic_option_group', 'wpaic_gemini_api_key', array('sanitize_callback' => 'sanitize_text_field'));
-        register_setting('wpaic_option_group', 'wpaic_display_location', array('sanitize_callback' => 'sanitize_text_field'));
-        register_setting('wpaic_option_group', 'wpaic_brand_color', array('sanitize_callback' => 'sanitize_hex_color'));
+        register_setting('wpaic_option_group', 'wpaic_display_location', array('sanitize_callback' => array($this, 'sanitize_location')));
+        register_setting('wpaic_option_group', 'wpaic_brand_color', array('sanitize_callback' => array($this, 'sanitize_color')));
         register_setting('wpaic_option_group', 'wpaic_welcome_message', array('sanitize_callback' => 'sanitize_textarea_field'));
         register_setting('wpaic_option_group', 'wpaic_chat_title', array('sanitize_callback' => 'sanitize_text_field'));
 
-        // Pro Settings
+        // Behavior settings
         register_setting('wpaic_option_group', 'wpaic_bot_avatar_url', array('sanitize_callback' => 'esc_url_raw'));
-        register_setting('wpaic_option_group', 'wpaic_copy_trigger_enabled', array('sanitize_callback' => 'sanitize_text_field'));
-        register_setting('wpaic_option_group', 'wpaic_exit_intent_enabled', array('sanitize_callback' => 'sanitize_text_field'));
-        register_setting('wpaic_option_group', 'wpaic_time_trigger_enabled', array('sanitize_callback' => 'sanitize_text_field'));
-        register_setting('wpaic_option_group', 'wpaic_add_to_cart_enabled', array('sanitize_callback' => 'sanitize_text_field'));
-        register_setting('wpaic_option_group', 'wpaic_copy_trigger_text', array('sanitize_callback' => 'wp_kses_post')); // Allow some HTML (bold)
+        register_setting('wpaic_option_group', 'wpaic_copy_trigger_enabled', array('sanitize_callback' => array($this, 'sanitize_checkbox')));
+        register_setting('wpaic_option_group', 'wpaic_exit_intent_enabled', array('sanitize_callback' => array($this, 'sanitize_checkbox')));
+        register_setting('wpaic_option_group', 'wpaic_time_trigger_enabled', array('sanitize_callback' => array($this, 'sanitize_checkbox')));
+        register_setting('wpaic_option_group', 'wpaic_add_to_cart_enabled', array('sanitize_callback' => array($this, 'sanitize_checkbox')));
+        register_setting('wpaic_option_group', 'wpaic_copy_trigger_text', array('sanitize_callback' => array($this, 'sanitize_trigger_text'))); // Allow bold only
         register_setting('wpaic_option_group', 'wpaic_contact_info', array('sanitize_callback' => 'sanitize_textarea_field'));
         register_setting('wpaic_option_group', 'wpaic_footer_text', array('sanitize_callback' => 'wp_kses_post'));
+        register_setting('wpaic_option_group', 'wpaic_show_credit', array('sanitize_callback' => array($this, 'sanitize_checkbox')));
 
         add_settings_section(
             'wpaic_setting_section',
@@ -133,9 +134,17 @@ class WPAIC_Settings
             'wpaic_setting_section'
         );
 
+        add_settings_field(
+            'wpaic_show_credit',
+            __('Support the Developer', 'aiy-sales-chat'),
+            array($this, 'render_show_credit_field'),
+            'aiy-sales-chat',
+            'wpaic_setting_section'
+        );
+
         add_settings_section(
             'wpaic_behavior_section',
-            __('Pro Behavior Settings', 'aiy-sales-chat'),
+            __('Behavior Settings', 'aiy-sales-chat'),
             array($this, 'behavior_section_info'),
             'aiy-sales-chat'
         );
@@ -189,6 +198,28 @@ class WPAIC_Settings
         );
     }
 
+    public function sanitize_location($value)
+    {
+        $allowed = array('all', 'shop_products', 'products', 'cart_checkout');
+        return in_array($value, $allowed, true) ? $value : 'all';
+    }
+
+    public function sanitize_color($value)
+    {
+        $color = sanitize_hex_color($value);
+        return $color ? $color : '#007bff';
+    }
+
+    public function sanitize_checkbox($value)
+    {
+        return ('1' === (string) $value) ? '1' : '0';
+    }
+
+    public function sanitize_trigger_text($value)
+    {
+        return wp_kses($value, array('b' => array(), 'strong' => array(), 'em' => array(), 'br' => array()));
+    }
+
     public function section_info()
     {
         print esc_html__('Enter your API settings below:', 'aiy-sales-chat');
@@ -208,7 +239,7 @@ class WPAIC_Settings
         print '<p class="description">' . sprintf(
             /* translators: %s: Google AI Studio Link */
             esc_html__('Get your free key from %s.', 'aiy-sales-chat'),
-            '<a href="https://aistudio.google.com/app/apikey" target="_blank">Google AI Studio</a>'
+            '<a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>'
         ) . '</p>';
     }
 
@@ -284,28 +315,28 @@ class WPAIC_Settings
     {
         $value = get_option('wpaic_copy_trigger_enabled', '1');
         echo '<input type="hidden" name="wpaic_copy_trigger_enabled" value="0" />';
-        echo '<input type="checkbox" name="wpaic_copy_trigger_enabled" value="1" ' . checked(1, $value, false) . ' /> ' . esc_html__('Activate sales trigger when user copies text', 'aiy-sales-chat');
+        echo '<input type="checkbox" name="wpaic_copy_trigger_enabled" value="1" ' . esc_attr(checked(1, $value, false)) . ' /> ' . esc_html__('Activate sales trigger when user copies text', 'aiy-sales-chat');
     }
 
     public function render_exit_intent_enabled_field()
     {
         $value = get_option('wpaic_exit_intent_enabled', '0');
         echo '<input type="hidden" name="wpaic_exit_intent_enabled" value="0" />';
-        echo '<input type="checkbox" name="wpaic_exit_intent_enabled" value="1" ' . checked(1, $value, false) . ' /> ' . esc_html__('Activate trigger when mouse leaves window (Desktop)', 'aiy-sales-chat');
+        echo '<input type="checkbox" name="wpaic_exit_intent_enabled" value="1" ' . esc_attr(checked(1, $value, false)) . ' /> ' . esc_html__('Activate trigger when mouse leaves window (Desktop)', 'aiy-sales-chat');
     }
 
     public function render_time_trigger_enabled_field()
     {
         $value = get_option('wpaic_time_trigger_enabled', '0');
         echo '<input type="hidden" name="wpaic_time_trigger_enabled" value="0" />';
-        echo '<input type="checkbox" name="wpaic_time_trigger_enabled" value="1" ' . checked(1, $value, false) . ' /> ' . esc_html__('Activate trigger after 30 seconds of inactivity', 'aiy-sales-chat');
+        echo '<input type="checkbox" name="wpaic_time_trigger_enabled" value="1" ' . esc_attr(checked(1, $value, false)) . ' /> ' . esc_html__('Activate trigger after 30 seconds of inactivity', 'aiy-sales-chat');
     }
 
     public function render_add_to_cart_enabled_field()
     {
         $value = get_option('wpaic_add_to_cart_enabled', '0');
         echo '<input type="hidden" name="wpaic_add_to_cart_enabled" value="0" />';
-        echo '<input type="checkbox" name="wpaic_add_to_cart_enabled" value="1" ' . checked(1, $value, false) . ' /> ' . esc_html__('Allow AI to suggest "Add to Cart" buttons', 'aiy-sales-chat');
+        echo '<input type="checkbox" name="wpaic_add_to_cart_enabled" value="1" ' . esc_attr(checked(1, $value, false)) . ' /> ' . esc_html__('Allow AI to suggest "Add to Cart" buttons', 'aiy-sales-chat');
     }
 
     public function render_copy_trigger_text_field()
@@ -320,10 +351,16 @@ class WPAIC_Settings
         ) . '</p>';
     }
 
+    public function render_show_credit_field()
+    {
+        $value = get_option('wpaic_show_credit', '0');
+        echo '<input type="hidden" name="wpaic_show_credit" value="0" />';
+        echo '<label><input type="checkbox" name="wpaic_show_credit" value="1" ' . esc_attr(checked('1', $value, false)) . ' /> ' . esc_html__('Show a small "Powered by Bekero" link under the chat (off by default)', 'aiy-sales-chat') . '</label>';
+    }
+
     public function footer_text_callback()
     {
-        $default = 'Powered by <a href="https://aiy.ro/" target="_blank">Beke</a>';
-        $value = get_option('wpaic_footer_text', $default);
+        $value = get_option('wpaic_footer_text', '');
         echo '<textarea name="wpaic_footer_text" rows="2" class="large-text code">' . esc_textarea($value) . '</textarea>';
         echo '<p class="description">' . esc_html__('Text to display at the bottom of the chat widget.', 'aiy-sales-chat') . '</p>';
     }

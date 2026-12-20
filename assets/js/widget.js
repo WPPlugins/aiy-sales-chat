@@ -1,444 +1,354 @@
 (function () {
-    console.log("AI Sales Chat Widget Loaded (WP Plugin Mode)");
+    'use strict';
 
-    // 1. Get Config from WP Localize Script
     if (typeof wpaic_vars === 'undefined') {
-        console.error("WPAIC Error: wpaic_vars is missing. Check enqueue scripts.");
         return;
     }
 
-    const { ajax_url, nonce, brand_color, product_id } = wpaic_vars;
+    const cfg = wpaic_vars;
+    const t = cfg.i18n || {};
+    const MAX_LEN = 500;
 
-    // 2. Create UI Components
-    const widgetContainer = document.createElement('div');
-    widgetContainer.className = 'ai-sales-widget';
-    // Use Brand Color if defined
-    const headerColor = brand_color || 'rgba(255,255,255,0.8)';
+    // ---------- Helpers ----------
+    function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
 
-    widgetContainer.innerHTML = `
-        <div class="ai-widget-header" style="background:${headerColor}; color:#fff;">
-            <span>${wpaic_vars.chat_title}</span>
-            <span style="cursor:pointer; font-size:24px;" id="ai-close-btn">&times;</span>
-        </div>
-        <div class="ai-widget-body" id="ai-chat-body">
-            <div class="message-bubble message-ai">${wpaic_vars.welcome_message}</div>
-        </div>
-        <div class="ai-widget-footer">
-            <input type="text" class="ai-widget-input" id="ai-user-input" placeholder="Type a message...">
-            <button class="ai-widget-btn" id="ai-send-btn" style="background:${brand_color}">➤</button>
-        </div>
-        <div style="text-align:center; font-size:10px; color:#aaa; padding-bottom:5px;">
-            ${wpaic_vars.footer_text}
-        </div>
-    `;
-    document.body.appendChild(widgetContainer);
+    function escapeHtml(str) {
+        const d = document.createElement('div');
+        d.textContent = str;
+        return d.innerHTML;
+    }
 
-    // Trigger Button
-    const triggerBtn = document.createElement('div');
-    triggerBtn.className = 'ai-trigger-btn';
-    triggerBtn.innerHTML = '💬';
-    if (brand_color) triggerBtn.style.background = brand_color;
+    function isSafeUrl(url) {
+        return /^https?:\/\//i.test(url) || /^mailto:/i.test(url) || /^tel:/i.test(url);
+    }
 
-    // --- UI FUNCTIONS ---
+    // Renders a small, safe subset of markdown (bold, links, bullets) with DOM nodes only.
+    function renderRich(target, text) {
+        const lines = String(text).split(/\n/);
+        lines.forEach((line, idx) => {
+            const re = /\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
+            let last = 0;
+            let m;
+            line = line.replace(/^\s*[*-]\s+/, '• ');
+            while ((m = re.exec(line)) !== null) {
+                if (m.index > last) target.appendChild(document.createTextNode(line.slice(last, m.index)));
+                if (m[1] !== undefined) {
+                    target.appendChild(el('b', '', m[1]));
+                } else if (isSafeUrl(m[3])) {
+                    const a = el('a', '', m[2]);
+                    a.href = m[3];
+                    a.target = '_blank';
+                    a.rel = 'noopener noreferrer';
+                    target.appendChild(a);
+                } else {
+                    target.appendChild(document.createTextNode(m[2]));
+                }
+                last = re.lastIndex;
+            }
+            if (last < line.length) target.appendChild(document.createTextNode(line.slice(last)));
+            if (idx < lines.length - 1) target.appendChild(document.createElement('br'));
+        });
+    }
+
+    const SPARK_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6a3 3 0 0 0 1.9 1.9L21.4 11.4 15.8 13.3a3 3 0 0 0-1.9 1.9L12 20.8l-1.9-5.6a3 3 0 0 0-1.9-1.9L2.6 11.4l5.6-1.9a3 3 0 0 0 1.9-1.9L12 2z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z" opacity=".7"/></svg>';
+    const CHAT_ICON = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6A8.4 8.4 0 0 1 12.5 3H13a8.5 8.5 0 0 1 8 8v.5z"/><circle cx="9" cy="11.5" r=".6" fill="currentColor"/><circle cx="13" cy="11.5" r=".6" fill="currentColor"/><circle cx="17" cy="11.5" r=".6" fill="currentColor"/></svg>';
+
+    // ---------- Build UI ----------
+    const widget = el('div', 'ai-sales-widget');
+    widget.setAttribute('role', 'dialog');
+    widget.setAttribute('aria-label', cfg.chat_title || '');
+    if (cfg.brand_color) widget.style.setProperty('--wpaic-brand', cfg.brand_color);
+
+    const header = el('div', 'ai-widget-header');
+    const title = el('div', 'ai-widget-title');
+    const avatarWrap = el('div', 'ai-widget-avatar-wrap');
+    if (cfg.bot_avatar_url) {
+        const img = el('img', 'ai-widget-avatar');
+        img.src = cfg.bot_avatar_url;
+        img.alt = '';
+        avatarWrap.appendChild(img);
+    } else {
+        const ph = el('div', 'ai-widget-avatar ai-widget-avatar-default');
+        ph.innerHTML = SPARK_ICON;
+        avatarWrap.appendChild(ph);
+    }
+    avatarWrap.appendChild(el('span', 'ai-widget-online'));
+    title.appendChild(avatarWrap);
+    const titleText = el('div', 'ai-widget-title-text');
+    titleText.appendChild(el('strong', '', cfg.chat_title || ''));
+    titleText.appendChild(el('small', '', t.online || 'Online'));
+    title.appendChild(titleText);
+    const closeBtn = el('button', 'ai-widget-close', '\u00d7');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', t.close || 'Close');
+    header.appendChild(title);
+    header.appendChild(closeBtn);
+
+    const body = el('div', 'ai-widget-body');
+    body.setAttribute('aria-live', 'polite');
+    body.appendChild(el('div', 'message-bubble message-ai', cfg.welcome_message || ''));
+
+    const footer = el('div', 'ai-widget-footer');
+    const input = el('input', 'ai-widget-input');
+    input.type = 'text';
+    input.maxLength = MAX_LEN;
+    input.placeholder = t.placeholder || 'Type a message...';
+    input.setAttribute('aria-label', t.placeholder || 'Message');
+    const sendBtn = el('button', 'ai-widget-btn');
+    sendBtn.type = 'button';
+    sendBtn.setAttribute('aria-label', t.send || 'Send');
+    sendBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>';
+    footer.appendChild(input);
+    footer.appendChild(sendBtn);
+
+    const credit = el('div', 'ai-widget-credit');
+    credit.innerHTML = cfg.footer_text || ''; // sanitized server-side with wp_kses_post
+
+    widget.appendChild(header);
+    widget.appendChild(body);
+    widget.appendChild(footer);
+    widget.appendChild(credit);
+    document.body.appendChild(widget);
+
+    const trigger = el('button', 'ai-trigger-btn');
+    trigger.innerHTML = CHAT_ICON;
+    trigger.type = 'button';
+    trigger.setAttribute('aria-label', cfg.chat_title || 'Chat');
+    if (cfg.brand_color) trigger.style.setProperty('--wpaic-brand', cfg.brand_color);
+    document.body.appendChild(trigger);
+
+    // ---------- Open / close ----------
     function openWidget() {
-        widgetContainer.classList.add('open');
-        triggerBtn.style.display = 'none';
-        setTimeout(() => document.getElementById('ai-user-input').focus(), 100);
+        widget.classList.add('open');
+        trigger.style.display = 'none';
+        setTimeout(() => input.focus(), 100);
     }
 
     function closeWidget() {
-        widgetContainer.classList.remove('open');
-        setTimeout(() => triggerBtn.style.display = 'flex', 300);
+        widget.classList.remove('open');
+        trigger.style.display = 'flex';
+        trigger.focus();
     }
 
-    triggerBtn.onclick = openWidget;
-    document.body.appendChild(triggerBtn);
+    trigger.addEventListener('click', openWidget);
+    closeBtn.addEventListener('click', closeWidget);
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && widget.classList.contains('open')) closeWidget();
+    });
 
-    // Close Event
-    document.getElementById('ai-close-btn').onclick = closeWidget;
+    function scrollDown() {
+        body.scrollTop = body.scrollHeight;
+    }
 
-    // Send Message Logic
-    document.getElementById('ai-send-btn').onclick = sendMessage;
-    document.getElementById('ai-user-input').onkeypress = (e) => {
-        if (e.key === 'Enter') sendMessage();
-    };
-
+    // ---------- Context ----------
     function scrapeContext() {
-        // More robust price detection
-        let price = document.querySelector('.product-summary__info--price-gross')?.innerText ||
-            document.querySelector('.product-summary__info.product-summary__info--price-gross')?.innerText ||
-            document.querySelector('.price')?.innerText ||
-            document.getElementById('price')?.innerText ||
-            document.querySelector('[itemprop="price"]')?.innerText ||
-            document.querySelector('.product-price')?.innerText ||
-            '';
-
-        let sizes = '';
-        let colors = '';
-
-        // 1. Scan Option Groups
-        const optionGroups = document.querySelectorAll('.form__option-group, .product-variants-item, .product-options__group');
-
-        optionGroups.forEach(group => {
-            const groupLabel = group.querySelector('label, .form__label, .product-options__label')?.innerText.toLowerCase() || '';
-            const options = Array.from(group.querySelectorAll('input[type="radio"] + label, .form__option-label, select option, .variant-option'));
-
-            const values = options
-                .filter(opt => {
-                    if (opt.tagName === 'OPTION') return opt.value && !opt.disabled && opt.innerText.trim() !== '';
-                    return true;
-                })
-                .map(opt => opt.innerText.trim())
-                .filter(text => text !== '')
-                .join(', ');
-
-            if (values) {
-                if (groupLabel.includes('marim') || groupLabel.includes('mărim') || groupLabel.includes('size')) {
-                    sizes = values;
-                } else if (groupLabel.includes('culoa') || groupLabel.includes('color')) {
-                    colors = values;
-                }
-            }
-        });
-
-        // 2. Scan Selects
-        const allSelects = document.querySelectorAll('select');
-        allSelects.forEach(select => {
-            if (select.options.length > 0) {
-                const labelOption = select.options[0];
-                const labelText = labelOption.innerText.toLowerCase();
-
-                if (select.offsetParent === null && !select.classList.contains('form__select')) return;
-
-                const availableOptions = Array.from(select.options)
-                    .slice(1)
-                    .filter(opt => opt.value && !opt.disabled && opt.innerText.trim() !== '')
-                    .map(opt => opt.innerText.trim())
-                    .join(', ');
-
-                if (availableOptions) {
-                    if (labelText.includes('mărim') || labelText.includes('marim') || labelText.includes('size')) {
-                        sizes = availableOptions;
-                    } else if (labelText.includes('culoa') || labelText.includes('color')) {
-                        colors = availableOptions;
-                    }
-                }
-            }
-        });
-
-        // 3. Fallback: Meta description
-        if (!sizes) {
-            const metaDesc = document.querySelector('meta[name="description"]')?.content ||
-                document.querySelector('meta[property="og:description"]')?.content || '';
-
-            const match = metaDesc.match(/Mărimi disponibile\s*[:]\s*([^"]+)/i);
-            if (match && match[1]) {
-                sizes = match[1].split(',').map(s => s.trim()).join(', ');
-            }
-        }
-
+        const price = document.querySelector('.price')?.innerText ||
+            document.querySelector('[itemprop="price"]')?.innerText || '';
         return {
-            title: document.title,
-            h1: document.querySelector('h1')?.innerText || '',
-            price: price.trim(),
-            sizes: sizes.trim(),
-            colors: colors.trim(),
-            description: document.querySelector('meta[name="description"]')?.content || document.querySelector('.description')?.innerText || ''
+            title: document.title.slice(0, 200),
+            h1: (document.querySelector('h1')?.innerText || '').slice(0, 200),
+            price: price.trim().slice(0, 100),
+            sizes: '',
+            colors: '',
+            description: (document.querySelector('meta[name="description"]')?.content || '').slice(0, 500)
         };
     }
 
+    // ---------- Typing indicator ----------
     function showTyping() {
-        const chatBody = document.getElementById('ai-chat-body');
-        const typingId = 'typing-' + Date.now();
-        const typingBubble = document.createElement('div');
-        typingBubble.className = 'message-bubble message-ai typing';
-        typingBubble.id = typingId;
-        typingBubble.innerHTML = '<span></span><span></span><span></span>';
-        chatBody.appendChild(typingBubble);
-        chatBody.scrollTop = chatBody.scrollHeight;
-        return typingId;
+        const bubble = el('div', 'message-bubble message-ai typing');
+        bubble.setAttribute('aria-hidden', 'true');
+        for (let i = 0; i < 3; i++) bubble.appendChild(document.createElement('span'));
+        body.appendChild(bubble);
+        scrollDown();
+        return bubble;
     }
 
-    function removeTyping(id) {
-        const el = document.getElementById(id);
-        if (el) el.remove();
-    }
+    // ---------- Message actions ----------
+    function buildCopyButton(text) {
+        const btn = el('button', 'wpaic-copy-btn');
+        btn.type = 'button';
+        btn.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+        const label = el('span', '', t.copy || 'Copy');
+        btn.appendChild(label);
 
-    function sendMessage() {
-        const input = document.getElementById('ai-user-input');
-        const text = input.value;
-        if (!text) return;
+        const done = () => {
+            label.textContent = t.copied || 'Copied!';
+            setTimeout(() => { label.textContent = t.copy || 'Copy'; }, 1500);
+        };
+        const fallback = () => {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0;';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            let ok = false;
+            try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+            document.body.removeChild(ta);
+            if (ok) done(); else label.textContent = t.copy_failed || 'Copy failed';
+        };
 
-        const chatBody = document.getElementById('ai-chat-body');
-        const userMsg = document.createElement('div');
-        userMsg.className = 'message-bubble message-user';
-        userMsg.innerText = text;
-        chatBody.appendChild(userMsg);
-
-        input.value = '';
-        chatBody.scrollTop = chatBody.scrollHeight;
-
-        const context = scrapeContext();
-        const typingId = showTyping();
-
-        // --- WP AJAX CALL ---
-        const formData = new FormData();
-        formData.append('action', 'wpaic_process');
-        formData.append('nonce', nonce);
-        formData.append('message', text);
-        formData.append('product_id', product_id);
-
-        // Append context as array
-        for (const [key, value] of Object.entries(context)) {
-            formData.append(`context[${key}]`, value);
-        }
-
-        fetch(ajax_url, {
-            method: 'POST',
-            body: formData
-        })
-            .then(res => res.json())
-            .then(response => {
-                removeTyping(typingId);
-
-                if (response.success === false) {
-                    throw new Error(response.data.message || 'Unknown Error');
-                }
-
-                const aiReply = response.data.reply || "Could not connect to AI.";
-
-                let formattedReply = aiReply
-                    .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>')
-                    .replace(/\[(.*?)\]\((.*?)\)/g, '<a href="$2" target="_blank">$1</a>');
-
-                // Store raw text in data attribute for reliable copying
-                // Escape quotes in the attribute
-                const safeCopyText = aiReply.replace(/"/g, '&quot;');
-
-                // --- PRO FEATURE: ADD TO CART BUTTON ---
-                let addToCartHtml = '';
-                if (wpaic_vars.add_to_cart_enabled === '1' && wpaic_vars.product_id) {
-                    const btnColor = wpaic_vars.brand_color || '#27ae60';
-                    addToCartHtml = `
-                        <div style="margin-top:10px;">
-                            <button class="wpaic-add-cart-btn" data-product-id="${wpaic_vars.product_id}" onclick="window.wpaicAddToCart(this)" style="background:${btnColor}; color:white; border:none; padding:5px 10px; border-radius:4px; cursor:pointer; font-size:12px;">
-                                Add to Cart
-                            </button>
-                        </div>
-                     `;
-                }
-
-                const aiMsg = document.createElement('div');
-                aiMsg.className = 'message-bubble message-ai';
-                aiMsg.innerHTML = formattedReply + `
-                    <button class="wpaic-copy-btn" title="Copy text" data-copy-text="${safeCopyText}">
-                        <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg> Copy
-                    </button>
-                ` + addToCartHtml;
-
-                chatBody.appendChild(aiMsg);
-
-                chatBody.scrollTop = chatBody.scrollHeight;
-            })
-            .catch(err => {
-                console.error("Sales AI Error:", err);
-                removeTyping(typingId);
-                const errorMsg = document.createElement('div');
-                errorMsg.className = 'message-bubble message-ai';
-                errorMsg.style.color = '#e74c3c';
-                errorMsg.innerHTML = `⚠ <b>Error.</b><br><small>${err.message}</small>`;
-                chatBody.appendChild(errorMsg);
-                chatBody.scrollTop = chatBody.scrollHeight;
-            });
-    }
-
-    // --- EXIT INTENT TRIGGERS ---
-    // (Păstrăm logica de trigger, dar adaptată dacă e necesar)
-    let hasTriggeredExit = false;
-    function triggerExitIntent(customMessage = null) {
-        if (hasTriggeredExit) return;
-        hasTriggeredExit = true;
-        if (!widgetContainer.classList.contains('open')) {
-            openWidget();
-            const chatBody = document.getElementById('ai-chat-body');
-            const typingId = showTyping();
-            setTimeout(() => {
-                removeTyping(typingId);
-                const aiMsg = document.createElement('div');
-                aiMsg.className = 'message-bubble message-ai';
-                if (customMessage) {
-                    aiMsg.innerHTML = customMessage;
-                } else {
-                    const productName = document.querySelector('h1')?.innerText || 'acest produs';
-                    aiMsg.innerHTML = `Hey! 👋 Do you have questions about <b>${productName}</b>? I'm here to help!`;
-                }
-                chatBody.appendChild(aiMsg);
-                chatBody.scrollTop = chatBody.scrollHeight;
-            }, 800);
-        }
-    }
-
-
-
-    // --- COPY EVENT TRIGGER (Sales Logic) ---
-    // Detects when user copies text (e.g. product name) and triggers the assistant
-    document.addEventListener('copy', () => {
-        // Check if feature is enabled in Admin
-        if (wpaic_vars.copy_trigger_enabled !== '1') return;
-
-        // Prevent trigger if widget is already open
-        if (widgetContainer.classList.contains('open')) return;
-
-        const h1 = document.querySelector('h1');
-        const productName = h1 ? h1.innerText : 'this product';
-
-        console.log("User copied text. Triggering AI Assistant (Pro Enabled).");
-
-        // Get custom text from settings or fallback
-        let message = wpaic_vars.copy_trigger_text || "I noticed you copied the text. Are you comparing <b>{product_name}</b>? Let's chat about the best deal right here!";
-
-        // Replace placeholder
-        message = message.replace('{product_name}', productName);
-
-        triggerExitIntent(message);
-    });
-
-    // --- COPY FUNCTIONALITY (EVENT DELEGATION) ---
-    // Listen on the chat body for clicks on .wpaic-copy-btn
-    const chatBodyContainer = document.getElementById('ai-chat-body');
-    if (chatBodyContainer) {
-        chatBodyContainer.addEventListener('click', (e) => {
-            const btn = e.target.closest('.wpaic-copy-btn');
-            if (!btn) return;
-
-            const textToCopy = btn.getAttribute('data-copy-text');
-            if (!textToCopy) return;
-
-            console.log("Attempting to copy:", textToCopy.substring(0, 20) + "...");
-
-            // Success Helper
-            const showSuccess = () => {
-                const originalHTML = btn.innerHTML;
-                btn.innerHTML = 'Copied!';
-                btn.style.color = '#27ae60';
-                setTimeout(() => {
-                    btn.innerHTML = originalHTML;
-                    btn.style.color = '#999';
-                }, 1500);
-            };
-
-            // Fallback Helper
-            const fallbackCopy = (text) => {
-                try {
-                    const textArea = document.createElement("textarea");
-                    textArea.value = text;
-                    textArea.style.position = "fixed";
-                    textArea.style.left = "0";
-                    textArea.style.top = "0";
-                    textArea.style.opacity = "0";
-                    textArea.style.zIndex = "2147483647";
-                    document.body.appendChild(textArea);
-                    textArea.focus();
-                    textArea.select();
-                    const successful = document.execCommand('copy');
-                    document.body.removeChild(textArea);
-                    if (successful) {
-                        console.log("Fallback copy successful");
-                        showSuccess();
-                    } else {
-                        console.error('Fallback copy command failed');
-                        alert("Copy failed. Please select text manually.");
-                    }
-                } catch (err) {
-                    console.error('Fallback copy error', err);
-                }
-            };
-
-            // Try Clipboard API first, then Fallback
+        btn.addEventListener('click', () => {
             if (navigator.clipboard && window.isSecureContext) {
-                navigator.clipboard.writeText(textToCopy)
-                    .then(() => {
-                        console.log("Clipboard API success");
-                        showSuccess();
-                    })
-                    .catch((err) => {
-                        console.warn("Clipboard API failed, trying fallback...", err);
-                        fallbackCopy(textToCopy);
-                    });
+                navigator.clipboard.writeText(text).then(done).catch(fallback);
             } else {
-                console.log("Clipboard API unavailable, using fallback");
-                fallbackCopy(textToCopy);
+                fallback();
             }
         });
+        return btn;
     }
 
-    // --- PRO FEATURE: CUSTOM AVATAR ---
-    if (wpaic_vars.bot_avatar_url) {
-        // defined in settings
-        const headerIcon = widgetContainer.querySelector('.ai-widget-header span:first-child');
-        if (headerIcon) {
-            // Check if we should replace text or add img. The template has <span>Title</span>.
-            // Let's prepend the image.
-            const img = document.createElement('img');
-            img.src = wpaic_vars.bot_avatar_url;
-            img.style.width = '30px';
-            img.style.height = '30px';
-            img.style.borderRadius = '50%';
-            img.style.marginRight = '10px';
-            img.style.verticalAlign = 'middle';
-            headerIcon.prepend(img);
-        }
+    function buildAddToCartButton() {
+        const btn = el('button', 'wpaic-add-cart-btn', t.add_to_cart || 'Add to Cart');
+        btn.type = 'button';
+        btn.addEventListener('click', () => addToCart(btn));
+        return btn;
     }
 
-    // --- PRO FEATURE: EXIT INTENT TRIGGER ---
-    if (wpaic_vars.exit_intent_enabled === '1') {
-        document.addEventListener('mouseleave', (e) => {
-            if (e.clientY < 0 && window.innerWidth > 768) {
-                console.log("Exit Intent Triggered");
-                triggerExitIntent();
-            }
-        });
-    }
-
-    // --- PRO FEATURE: TIME TRIGGER (30s) ---
-    if (wpaic_vars.time_trigger_enabled === '1') {
-        setTimeout(() => {
-            console.log("Time on Page Triggered");
-            triggerExitIntent();
-        }, 30000);
-    }
-
-    // --- PRO FEATURE: ADD TO CART ---
-    // Helper to add 'Add to Cart' button
-    window.wpaicAddToCart = function (btn) {
-        const productId = btn.getAttribute('data-product-id');
-        if (!productId) return;
-
-        btn.innerHTML = 'Adding...';
+    function addToCart(btn) {
+        if (!cfg.wc_add_to_cart_url || !cfg.product_id) return;
+        btn.textContent = t.adding || 'Adding...';
         btn.disabled = true;
 
         const data = new FormData();
-        data.append('product_id', productId);
+        data.append('product_id', cfg.product_id);
         data.append('quantity', 1);
 
-        fetch(wpaic_vars.wc_ajax_url + 'add_to_cart', {
-            method: 'POST',
-            body: data
-        })
-            .then(response => {
-                btn.innerHTML = 'Added! ✓';
-                // Create a view cart button or redirect?
-                setTimeout(() => {
-                    window.location.href = wpaic_vars.site_url + '/cart/'; // Assuming standard WP structure, can use wc_get_cart_url in PHP if needed.
-                }, 1000);
+        fetch(cfg.wc_add_to_cart_url, { method: 'POST', body: data, credentials: 'same-origin' })
+            .then((res) => {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
             })
-            .catch(err => {
-                console.error(err);
-                btn.innerHTML = 'Error';
+            .then((json) => {
+                if (json && json.error) throw new Error('add_to_cart');
+                btn.textContent = (t.added || 'Added!') + ' \u2713';
+                if (cfg.cart_url) {
+                    setTimeout(() => { window.location.href = cfg.cart_url; }, 1000);
+                }
+            })
+            .catch(() => {
+                btn.textContent = t.error || 'Error';
+                btn.disabled = false;
             });
-    };
+    }
 
-    // Note: We need to inject the button in sendMessage response
+    // ---------- Sending ----------
+    let sending = false;
 
+    function addError(message) {
+        const bubble = el('div', 'message-bubble message-ai message-error', message);
+        body.appendChild(bubble);
+        scrollDown();
+    }
 
+    function sendMessage() {
+        if (sending) return;
+        const text = input.value.trim().slice(0, MAX_LEN);
+        if (!text) return;
+
+        body.appendChild(el('div', 'message-bubble message-user', text));
+        input.value = '';
+        scrollDown();
+
+        sending = true;
+        sendBtn.disabled = true;
+        const typing = showTyping();
+
+        const formData = new FormData();
+        formData.append('action', 'wpaic_process');
+        formData.append('nonce', cfg.nonce);
+        formData.append('message', text);
+        formData.append('product_id', cfg.product_id || 0);
+        Object.entries(scrapeContext()).forEach(([k, v]) => formData.append('context[' + k + ']', v));
+
+        fetch(cfg.ajax_url, { method: 'POST', body: formData, credentials: 'same-origin' })
+            .then((res) => res.json())
+            .then((response) => {
+                typing.remove();
+                if (!response || response.success !== true) {
+                    throw new Error((response && response.data && response.data.message) || t.unknown_error);
+                }
+
+                const reply = String(response.data.reply || '');
+                const bubble = el('div', 'message-bubble message-ai');
+                renderRich(bubble, reply);
+
+                const actions = el('div', 'wpaic-actions');
+                actions.appendChild(buildCopyButton(reply));
+                if (cfg.add_to_cart_enabled === '1' && cfg.product_id && cfg.wc_add_to_cart_url) {
+                    actions.appendChild(buildAddToCartButton());
+                }
+                bubble.appendChild(actions);
+
+                body.appendChild(bubble);
+                scrollDown();
+            })
+            .catch((err) => {
+                typing.remove();
+                addError(err && err.message ? err.message : (t.unknown_error || 'Error'));
+            })
+            .finally(() => {
+                sending = false;
+                sendBtn.disabled = false;
+                input.focus();
+            });
+    }
+
+    sendBtn.addEventListener('click', sendMessage);
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+            e.preventDefault();
+            sendMessage();
+        }
+    });
+
+    // ---------- Proactive triggers ----------
+    let hasTriggered = false;
+
+    function currentProductName() {
+        return document.querySelector('h1')?.innerText || t.this_product || 'this product';
+    }
+
+    function proactive(htmlMessage) {
+        if (hasTriggered || widget.classList.contains('open')) return;
+        hasTriggered = true;
+        openWidget();
+        const typing = showTyping();
+        setTimeout(() => {
+            typing.remove();
+            const bubble = el('div', 'message-bubble message-ai');
+            if (htmlMessage) {
+                bubble.innerHTML = htmlMessage; // sanitized server-side; product name escaped below
+            } else {
+                bubble.textContent = (t.proactive || 'Hey! Do you have questions about %s? I\'m here to help!')
+                    .replace('%s', currentProductName());
+            }
+            body.appendChild(bubble);
+            scrollDown();
+        }, 800);
+    }
+
+    if (cfg.copy_trigger_enabled === '1') {
+        document.addEventListener('copy', () => {
+            if (widget.classList.contains('open')) return;
+            const template = cfg.copy_trigger_text || '';
+            proactive(template ? template.replace('{product_name}', escapeHtml(currentProductName())) : null);
+        });
+    }
+
+    if (cfg.exit_intent_enabled === '1') {
+        document.addEventListener('mouseleave', (e) => {
+            if (e.clientY < 0 && window.innerWidth > 768) proactive(null);
+        });
+    }
+
+    if (cfg.time_trigger_enabled === '1') {
+        setTimeout(() => proactive(null), 30000);
+    }
 })();
